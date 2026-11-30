@@ -21,6 +21,10 @@ export interface Scene {
   guesses?: Map<string, Guess>;
   /** 置いたばかりで、ポンとふくらんでいる節点と、その大きさの倍率 */
   poppingNodes?: Map<string, number>;
+  /** チュートリアルで「ここに置こう」と点線で見せる部材 */
+  guides?: { from: Point; to: Point }[];
+  /** チュートリアルで「ここをタップしよう」と輪で囲む所 */
+  tapTarget?: Point;
   /** 試験中・試験後の表示 */
   test?: {
     results: Map<string, MemberResult>;
@@ -98,6 +102,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, camera: Camera, scene: 
 
   if (!scene.test) drawGrid(ctx, camera, scene.design);
   drawTerrain(ctx, camera, scene.design, { width, height });
+  if (scene.guides) drawGuides(ctx, camera, scene.guides);
   drawMembers(ctx, camera, scene);
   if (!scene.test) drawGuesses(ctx, camera, scene);
   if (!scene.test && scene.showSectionMarks) drawSectionMarks(ctx, camera, scene);
@@ -107,6 +112,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, camera: Camera, scene: 
   if (scene.test?.showLoads) drawLoadsAndReactions(ctx, camera, scene);
 
   if (scene.preview) drawPreview(ctx, camera, scene.preview);
+  if (scene.tapTarget) {
+    const p = camera.toScreen(scene.tapTarget.x, scene.tapTarget.y);
+    drawRing(ctx, p, COLORS.accent, 22);
+    drawRing(ctx, p, COLORS.accent, 28);
+  }
   const selectedNode = scene.design.nodes.find((n) => n.id === scene.selectedNodeId);
   if (selectedNode) drawRing(ctx, camera.toScreen(selectedNode.x, selectedNode.y), COLORS.accent);
   if (scene.test) {
@@ -605,6 +615,29 @@ function drawPreview(ctx: CanvasRenderingContext2D, camera: Camera, preview: Non
   // どこから引いているかわかるよう、始まりの点にも輪をつける
   drawRing(ctx, a, COLORS.ink);
   drawRing(ctx, b, preview.valid ? COLORS.accent : COLORS.broken);
+}
+
+/** チュートリアルのお手本の線。部材よりうすく太い点線にして、置いた部材と見分けられるようにする */
+function drawGuides(ctx: CanvasRenderingContext2D, camera: Camera, guides: NonNullable<Scene['guides']>): void {
+  ctx.save();
+  ctx.lineWidth = MEMBER_WIDTH + 6;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(14, 124, 102, 0.35)';
+  ctx.setLineDash([4, 14]);
+  for (const guide of guides) {
+    const a = camera.toScreen(guide.from.x, guide.from.y);
+    const b = camera.toScreen(guide.to.x, guide.to.y);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // どこからどこまでなぞるのか、両はしの点を輪で示す
+  for (const guide of guides) {
+    drawRing(ctx, camera.toScreen(guide.from.x, guide.from.y), COLORS.accent);
+    drawRing(ctx, camera.toScreen(guide.to.x, guide.to.y), COLORS.accent);
+  }
 }
 
 function drawRing(ctx: CanvasRenderingContext2D, p: Point, color: string, radius = NODE_RADIUS + 7): void {

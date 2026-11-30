@@ -21,6 +21,8 @@ import {
 import type { CustomStageEntry, CustomStageSettings } from './game/customStage';
 import { introText, isSandbox, SANDBOX_STAGE, STAGES } from './game/stage';
 import type { Stage } from './game/stage';
+import { currentStepIndex, isBuilt, matchesSegment, TUTORIAL_STAGE, TUTORIAL_STEPS } from './game/tutorial';
+import type { Segment, TutorialStep, TutorialView } from './game/tutorial';
 import { Camera } from './ui/camera';
 import { materialButtons, sectionButtons, stageGroups, stageRecordHtml } from './ui/choices';
 import { $, choiceButton, showToast } from './ui/dom';
@@ -45,6 +47,7 @@ import {
   resultHeadHtml,
   starText,
 } from './ui/resultPanel';
+import { coachContent } from './ui/coach';
 import { memberCard, nodeCard } from './ui/selectCard';
 import { customStageGroup, stageMakerForm } from './ui/stageMaker';
 import { TitleDemo } from './ui/titleDemo';
@@ -98,6 +101,8 @@ interface EditorState {
   reflecting: boolean;
   /** 置いたばかりの節点と、置いた時刻（ポンとふくらませるのに使う） */
   poppedAt: Map<string, number>;
+  /** チュートリアルで、いま何番目のステップをやっているか */
+  tutorialStep: number;
 }
 
 const state: EditorState = {
@@ -117,6 +122,7 @@ const state: EditorState = {
   reflection: '',
   reflecting: false,
   poppedAt: new Map(),
+  tutorialStep: 0,
 };
 
 /** いまの場面。上のバーの 1〜4 と、右のパネルを出すかどうかがこれで決まる */
@@ -237,11 +243,14 @@ function leaveTitle(): void {
   titleDemo.stop();
   $('title-screen').hidden = true;
   play('place');
-  const continuing = loadLastStageId() === stage.id;
+  const lastStageId = loadLastStageId();
   if (linkedStage) {
     playStage(linkedStage);
     linkedStage = null;
-  } else if (!continuing) {
+  } else if (lastStageId === undefined) {
+    // はじめて遊ぶ人は、操作とクリアの条件を手を動かして覚えられるよう、チュートリアルから
+    playStage(TUTORIAL_STAGE);
+  } else if (lastStageId !== stage.id) {
     showStageSelect();
   }
 }
@@ -321,7 +330,7 @@ function lastPlayedStage(): Stage | undefined {
   const id = loadLastStageId();
   const custom = customStages.entries.find((entry) => entry.id === id);
   if (custom) return buildCustomStage(custom);
-  return [...STAGES, SANDBOX_STAGE].find((s) => s.id === id);
+  return [TUTORIAL_STAGE, ...STAGES, SANDBOX_STAGE].find((s) => s.id === id);
 }
 
 /** ステージを開いて、そのステージで使える材料や道具だけを並べる */
@@ -329,8 +338,10 @@ function openStage(next: Stage): void {
   stage = next;
   // 前にこのステージで組んでいた橋があれば、その続きから。下の refresh で上書きしないよう、先に読みこむ
   design = new BridgeDesign(stage);
-  const saved = loadWork(stage.id);
+  // チュートリアルは順番に手を動かすので、いつも何もない谷から始める
+  const saved = isTutorial() ? undefined : loadWork(stage.id);
   if (saved) design.restore(saved.bridge);
+  state.tutorialStep = 0;
   state.reflection = saved?.reflection ?? '';
   state.material = stage.materials[0];
   state.section = stage.sections[0];
@@ -376,8 +387,11 @@ function vehicleText(): string {
 }
 
 function showStageSelect(): void {
-  // まだ星を取っていない最初のステージに「つぎはここ」の印を付ける
-  const nextStage = STAGES.find((s) => progress.starsFor(s.id) === 0);
+  // まだ星を取っていない最初のステージに「つぎはここ」の印を付ける。
+  // チュートリアルをやらずに 1-1 から進めている人には、チュートリアルにはもどさない
+  const playedStages = STAGES.some((s) => progress.starsFor(s.id) > 0);
+  const course = playedStages ? STAGES : [TUTORIAL_STAGE, ...STAGES];
+  const nextStage = course.find((s) => progress.starsFor(s.id) === 0);
   const record = (s: Stage) =>
     stageRecordHtml({
       stars: starText(progress.starsFor(s.id)),
@@ -386,7 +400,7 @@ function showStageSelect(): void {
       perfectPrediction: progress.hasPerfectPrediction(s.id),
     });
   const groups = stageGroups(
-    [...STAGES, SANDBOX_STAGE],
+    [TUTORIAL_STAGE, ...STAGES, SANDBOX_STAGE],
     (s) => (isSandbox(s) ? '' : record(s)),
     nextStage?.id,
     playStage,
@@ -598,6 +612,11 @@ function isTap(press: Press, screen: Point, start: Point, end: Point): boolean {
 }
 
 function placeMember(start: Point, end: Point): void {
+  const trace = tutorialStep()?.trace;
+  if (trace && !matchesSegment(start, end, trace)) {
+    showToast('点線の上を、はしからはしまでなぞってみよう');
+    return;
+  }
   const problem = design.connect(start, end, state.material, state.section);
   if (problem) {
     showToast(problem);
@@ -829,6 +848,7 @@ function refresh(): void {
   updateCost();
   updateInfoPanel();
   updateSelectCard();
+  updateTutorial();
   draw();
 }
 
@@ -850,6 +870,7 @@ function draw(): void {
     showSectionMarks: stage.sections.length > 1,
     guesses: state.guesses,
     poppingNodes: poppingNodes(),
+    ...tutorialMarks(),
   };
   if (state.dragFrom && state.pointer && !samePoint(state.dragFrom, state.pointer)) {
     scene.preview = { from: state.dragFrom, to: state.pointer, valid: isShortEnough(state.dragFrom, state.pointer) };
@@ -869,15 +890,24 @@ function draw(): void {
  */
 function updateDragGuide(): void {
   const guide = $('drag-guide');
-  guide.hidden = design.members.length > 0 || state.test !== null || state.predicting || state.press !== null;
+  // チュートリアルでは、なぞってほしい点線の上を指が動く
+  const trace = state.test ? undefined : tutorialStep()?.trace;
+  const anchor = stage.anchors[0];
+  const firstMember: Segment = [
+    [anchor.x, anchor.y],
+    [anchor.x + stage.gridSize * 2, anchor.y],
+  ];
+  const [start, end] = trace ?? firstMember;
+  const nothingPlaced = design.members.length === 0 && !isTutorial();
+  guide.hidden = !(trace || nothingPlaced) || state.test !== null || state.predicting || state.press !== null;
   if (guide.hidden) return;
 
-  const anchor = stage.anchors[0];
-  const from = camera.toScreen(anchor.x, anchor.y);
-  const to = camera.toScreen(anchor.x + stage.gridSize * 2, anchor.y);
+  const from = camera.toScreen(...start);
+  const to = camera.toScreen(...end);
   guide.style.left = `${from.x}px`;
   guide.style.top = `${from.y}px`;
-  guide.style.setProperty('--length', `${to.x - from.x}px`);
+  guide.style.setProperty('--length', `${Math.hypot(to.x - from.x, to.y - from.y)}px`);
+  guide.style.setProperty('--angle', `${Math.atan2(to.y - from.y, to.x - from.x)}rad`);
 }
 
 function isShortEnough(from: Point, to: Point): boolean {
@@ -1024,8 +1054,9 @@ function updateResult(): void {
 
   // 次に押すボタンは、スクロールしなくても見える所に置く
   // 実験モードや作ったステージには、決まった「次」はない
-  const index = STAGES.indexOf(stage);
-  const nextStage = index >= 0 ? STAGES[index + 1] : undefined;
+  const course = [TUTORIAL_STAGE, ...STAGES];
+  const index = course.indexOf(stage);
+  const nextStage = index >= 0 ? course[index + 1] : undefined;
   if (test.outcome.status === 'crossed' && nextStage) {
     box.append(choiceButton('次のステージへ', false, () => openStage(nextStage), 'primary small'));
   }
@@ -1038,10 +1069,79 @@ function updateResult(): void {
   // 星がポンと出る動きは、結果が出た最初の 1 回だけ（部材をタップして書きかえたときはしない）
   box.classList.toggle('appear', wasHidden);
   if (wasHidden) {
-    if (phoneLayout.matches) openDrawer('info');
+    // チュートリアルでは、吹き出しと「橋を直す」がかくれないよう、結果の引き出しは自分で開いてもらう
+    if (phoneLayout.matches && !isTutorial()) openDrawer('info');
     box.scrollIntoView({ block: 'start', behavior: 'smooth' });
     if (stars && countStars(stars) === 3) celebrate($('canvas-wrap'));
   }
+}
+
+// ---------------------------------------------------------------- チュートリアル
+
+function isTutorial(): boolean {
+  return stage === TUTORIAL_STAGE;
+}
+
+/** チュートリアルのいまのステップ。チュートリアルでなければ undefined */
+function tutorialStep(): TutorialStep | undefined {
+  return isTutorial() ? TUTORIAL_STEPS[state.tutorialStep] : undefined;
+}
+
+function tutorialView(): TutorialView {
+  const finished = state.test?.playback.finished ? state.test : null;
+  const result = finished ? (finished.outcome.status === 'crossed' ? 'crossed' : 'failed') : null;
+  return { design, testing: state.test !== null, result };
+}
+
+/** やり終えたステップを進めて、吹き出しと光らせる部品を、いまのステップに合わせる */
+function updateTutorial(): void {
+  for (const element of document.querySelectorAll('.coach-target')) element.classList.remove('coach-target');
+  const coach = $('coach');
+  coach.hidden = !isTutorial();
+  if (!isTutorial()) return;
+
+  const view = tutorialView();
+  const index = currentStepIndex(state.tutorialStep, view);
+  if (index !== state.tutorialStep) play('place');
+  state.tutorialStep = index;
+  const step = TUTORIAL_STEPS[index];
+
+  // 部材を置いたりタップしたりするステップの途中で試験したら、まず作る画面にもどってもらう
+  const needsBuildScreen = view.testing && (step.trace || step.tapTarget);
+  const text = needsBuildScreen
+    ? '「橋を直す」を押して、作る画面にもどってから続けよう。'
+    : view.result === 'failed' && step.failedText
+      ? step.failedText
+      : step.text;
+  const isLast = index === TUTORIAL_STEPS.length - 1;
+  const next = step.nextLabel
+    ? { label: step.nextLabel, onClick: isLast ? () => playStage(STAGES[0]) : nextTutorialStep }
+    : undefined;
+  coach.replaceChildren(...coachContent({ number: index + 1, total: TUTORIAL_STEPS.length, text, next }));
+  if (step.highlight) {
+    for (const element of document.querySelectorAll(step.highlight)) element.classList.add('coach-target');
+  }
+}
+
+function nextTutorialStep(): void {
+  state.tutorialStep++;
+  refresh();
+}
+
+/** チュートリアルで、置く場所の点線とタップする所の輪を、橋の絵に描き足す */
+function tutorialMarks(): Pick<Scene, 'guides' | 'tapTarget'> {
+  const step = tutorialStep();
+  if (!step || state.test) return {};
+  const toPoints = ([[x1, y1], [x2, y2]]: Segment) => ({ from: { x: x1, y: y1 }, to: { x: x2, y: y2 } });
+  const guides = [...(step.trace ? [step.trace] : []), ...(step.outline ?? [])]
+    .filter((segment) => !isBuilt(design, segment))
+    .map(toPoints);
+  const target = step.tapTarget;
+  const tapTarget =
+    target && isBuilt(design, target) && !state.selectedMemberId
+      ? { x: (target[0][0] + target[1][0]) / 2, y: (target[0][1] + target[1][1]) / 2 }
+      : undefined;
+  return { guides, tapTarget };
 }
 
 // ---------------------------------------------------------------- ふりかえり
