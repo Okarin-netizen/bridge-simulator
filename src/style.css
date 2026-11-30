@@ -526,6 +526,9 @@ h2 {
   width: var(--length);
   height: 0;
   pointer-events: none;
+  /* チュートリアルでは斜めや縦にもなぞるので、線の向きに回す */
+  transform: rotate(var(--angle, 0rad));
+  transform-origin: left center;
 }
 
 .drag-guide-line {
@@ -558,6 +561,9 @@ h2 {
   position: absolute;
   left: 0;
   bottom: 22px;
+  /* 線が回っても、文字はまっすぐ読めるようにもどす */
+  transform: rotate(calc(-1 * var(--angle, 0rad)));
+  transform-origin: left bottom;
   padding: 3px 10px;
   border-radius: 8px;
   background: var(--accent);
@@ -582,6 +588,60 @@ h2 {
   85%, 100% { transform: scaleX(1); opacity: 0; }
 }
 
+/* チュートリアルの吹き出し。橋や車にかからないよう、左の岸の上（印の説明のすぐ上）に出す */
+.coach {
+  position: absolute;
+  z-index: 2;
+  bottom: 52px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: min(360px, calc(100% - 32px));
+  padding: 10px 14px 12px;
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--accent);
+}
+
+.coach[hidden] {
+  display: none;
+}
+
+.coach-count {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.coach-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.coach-next {
+  align-self: flex-end;
+}
+
+/* チュートリアルで「ここを押そう」という部品を、ふちを光らせて知らせる */
+.coach-target {
+  position: relative;
+  z-index: 1;
+  animation: coach-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes coach-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px var(--accent); }
+  50% { box-shadow: 0 0 0 7px rgba(14, 124, 102, 0.35); }
+}
+
 /* 動きを減らす設定では、お手本は止まった絵にし、札はポンと出さずにそのまま見せる */
 @media (prefers-reduced-motion: reduce) {
   .drag-guide-line,
@@ -595,6 +655,11 @@ h2 {
 
   .stamp {
     animation: none;
+  }
+
+  .coach-target {
+    animation: none;
+    box-shadow: 0 0 0 4px var(--accent);
   }
 }
 
@@ -1910,6 +1975,20 @@ canvas {
 
   .select-card.bottom {
     bottom: 6px;
+  }
+
+  .coach {
+    bottom: 30px;
+    left: 6px;
+    gap: 3px;
+    width: min(270px, calc(42% - 12px));
+    padding: 6px 10px 8px;
+    border-radius: 10px;
+  }
+
+  .coach-text {
+    font-size: 12px;
+    line-height: 1.5;
   }
 
   .select-title {
