@@ -21,6 +21,8 @@
 
 body {
   margin: 0;
+  /* チェックボックスなども教材の緑にそろえる */
+  accent-color: var(--accent);
   background: var(--background);
   color: var(--ink);
   font-family: 'M PLUS Rounded 1c', system-ui, sans-serif;
@@ -42,15 +44,21 @@ button,
 .goal-text,
 .hint,
 .coach-text,
-.lesson p {
+.lesson p,
+.stars li {
   word-break: auto-phrase;
+}
+
+/* 説明文は、最後の行に 1〜2 文字だけ残らないようにする */
+p,
+li {
+  text-wrap: pretty;
 }
 
 /* 2 行になる見出しは、行の長さをそろえる（説明文はそろえると行がふえるので、そろえない） */
 h1,
 h2,
 h3,
-.card-title,
 .hint {
   text-wrap: balance;
 }
@@ -1022,8 +1030,10 @@ canvas {
   margin: 8px 0 0;
 }
 
-.result .stars {
+/* 星の条件は ★ が行頭の印なので、ほかの文と左をそろえる */
+.result ul.stars {
   margin-top: 12px;
+  padding-left: 0;
 }
 
 .result ul {
@@ -1192,6 +1202,12 @@ canvas {
   list-style: none;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* 2 行になったときは、★ の分だけ下げて文の頭をそろえる */
+.stars li {
+  padding-left: 1.2em;
+  text-indent: -1.2em;
 }
 
 .stars li.got {
@@ -1477,6 +1493,14 @@ canvas {
 .card-title {
   font-size: 16px;
   font-weight: 800;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.card-number {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .card-goal {

@@ -1050,6 +1050,8 @@ function updateResult(): void {
   const prediction = scorePredictions(state.guesses, test.playback.currentMembers);
   const stars = isSandbox(stage) ? null : test.stars;
   box.innerHTML = resultHeadHtml(explanation, stars);
+  // このステージでいちばん伝えたいことなので、見出しのすぐ下に置く
+  if (test.outcome.status === 'crossed' && stage.lesson) box.insertAdjacentHTML('beforeend', lessonHtml(stage.lesson));
   if (stars && countStars(stars) === 3 && stage.masterCost !== undefined) {
     box.insertAdjacentHTML('beforeend', masterHtml(test.cost, stage.masterCost, test.newRecord ?? false));
   }
@@ -1063,7 +1065,6 @@ function updateResult(): void {
     box.append(choiceButton('次のステージへ', false, () => openStage(nextStage), 'primary small'));
   }
   box.append(choiceButton('ふりかえりを書く', false, () => openReflection(test, explanation.title), 'secondary small'));
-  if (test.outcome.status === 'crossed' && stage.lesson) box.insertAdjacentHTML('beforeend', lessonHtml(stage.lesson));
   if (test.outcome.status === 'crossed' && stage.comparison) {
     box.insertAdjacentHTML('beforeend', comparisonHtml(test.cost, stage.comparison));
   }

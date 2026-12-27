@@ -119,7 +119,7 @@ export function stageCard(stage: Stage, record: string, isNext: boolean, onOpen:
   return choiceButton(
     (isNext ? '<span class="card-next">つぎはここ</span>' : '') +
       stageThumbnail(stage) +
-      `<span class="card-title">${escapeHtml(stage.title)}</span>` +
+      cardTitleHtml(stage.title) +
       `<span class="card-goal">${escapeHtml(stage.goal)}</span><span class="card-stars">${record}</span>`,
     false,
     onOpen,
@@ -158,4 +158,14 @@ function stageThumbnail(stage: Stage): string {
     `<text x="${width / 2}" y="${height - 9}" text-anchor="middle" font-size="8" font-weight="700" fill="${COLORS.muted}">${stage.span} m</text>` +
     '</svg>'
   );
+}
+
+/**
+ * 「3-1　バスがわたる橋」の番号を小さく上に出し、名前だけを大きくする。
+ * 番号と名前を 1 行に並べると、せまいカードでは「バスがわたる／橋」のように名前の途中で折り返す
+ */
+function cardTitleHtml(title: string): string {
+  const [number, name] = title.split('　', 2);
+  if (!name) return `<span class="card-title">${escapeHtml(title)}</span>`;
+  return `<span class="card-title"><span class="card-number">${escapeHtml(number)}</span>${escapeHtml(name)}</span>`;
 }
