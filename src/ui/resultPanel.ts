@@ -105,13 +105,13 @@ export function reflectionForm(text: string, onInput: (text: string) => void, on
   const form = document.createElement('div');
   form.className = 'reflection';
   form.innerHTML =
-    '<label for="reflection-text">気づいたこと（振り返りシートにのります）</label>' +
+    '<label for="reflection-text">気づいたこと（ふりかえりシートにのります）</label>' +
     '<textarea id="reflection-text" rows="6" placeholder="例：上の部材が赤くなったので、パイプにしたら負担率が下がった"></textarea>';
 
   const textarea = form.querySelector('textarea')!;
   textarea.value = text;
   textarea.addEventListener('input', () => onInput(textarea.value));
 
-  form.append(choiceButton('振り返りシートを保存', false, onSave, 'secondary'));
+  form.append(choiceButton('ふりかえりシートを保存', false, onSave, 'secondary'));
   return form;
 }

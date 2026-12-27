@@ -32,7 +32,7 @@ export function saveReportImage(bridgeCanvas: HTMLCanvasElement, content: Report
 
   ctx.fillStyle = COLORS.ink;
   ctx.font = `700 22px ${FONT_FAMILY}`;
-  ctx.fillText(`かけはしラボ　振り返りシート　${new Date().toLocaleDateString('ja-JP')}`, PADDING, 60);
+  ctx.fillText(`かけはしラボ　ふりかえりシート　${new Date().toLocaleDateString('ja-JP')}`, PADDING, 60);
   ctx.font = `800 34px ${FONT_FAMILY}`;
   ctx.fillText(`${content.stageTitle}：${content.resultTitle}`, PADDING, 110);
 

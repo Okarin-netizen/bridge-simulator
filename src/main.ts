@@ -7,7 +7,7 @@ import { BridgeDesign } from './game/design';
 import { explainOutcome } from './game/explain';
 import { isPerfectPrediction, nextGuess, scorePredictions } from './game/prediction';
 import type { Guess } from './game/prediction';
-import { countStars, isMasterBuild, Progress, rateAttempt, STAR_GOALS, utilizationPercent } from './game/score';
+import { countStars, isMasterBuild, Progress, rateAttempt, SAFE_UTILIZATION, STAR_GOALS, utilizationPercent } from './game/score';
 import type { StarCheck } from './game/score';
 import { forgetAllWork, loadLastStageId, loadWork, saveLastStageId, saveWork } from './game/savedWork';
 import {
@@ -1006,7 +1006,6 @@ function showMasterLine(): void {
 
   const best = progress.bestCostFor(stage.id);
   label.textContent = `名人ライン ${yen(masterCost)}` + (best !== undefined && best <= masterCost ? ' クリア！' : '');
-  label.classList.toggle('got', best !== undefined && best <= masterCost);
   mark.style.left = `${(masterCost / stage.budget) * 100}%`;
 }
 
@@ -1016,7 +1015,10 @@ function updateInfoPanel(): void {
   const maxUtilization = onBridge ? playback.maxUtilizationSoFar : 0;
 
   $('max-util').textContent = onBridge ? String(utilizationPercent(maxUtilization)) : '--';
-  $('util-meter').style.width = `${Math.min(100, maxUtilization * 100)}%`;
+  const utilMeter = $('util-meter');
+  utilMeter.style.width = `${Math.min(100, maxUtilization * 100)}%`;
+  // 星の条件と同じく、表示した数が目安をこえたときだけ赤にする
+  utilMeter.classList.toggle('over', onBridge && utilizationPercent(maxUtilization) > SAFE_UTILIZATION * 100);
 
   const resultReady = state.test?.playback.finished ?? false;
   const infoToggle = $('open-info');
