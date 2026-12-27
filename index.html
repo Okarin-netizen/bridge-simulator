@@ -107,9 +107,9 @@
         <section>
           <h2>いちばん苦しい部材の負担率</h2>
           <div class="big-number"><span id="max-util">--</span><span class="unit">%</span></div>
-          <div class="meter tall"><div class="meter-fill danger" id="util-meter"></div></div>
-          <div class="meter-scale"><span>0%</span><span>目安 70%</span><span>100% でこわれる</span></div>
-          <p class="meter-note">負担率は、部材がたえられる力のうち、どれだけ使っているかを表すよ。</p>
+          <div class="meter tall util-meter"><div class="meter-fill" id="util-meter"></div><div class="safe-mark"></div></div>
+          <div class="meter-scale"><span class="scale-start">0%</span><span class="scale-safe">目安 70%</span><span class="scale-end">100%</span></div>
+          <p class="meter-note">負担率は、部材がたえられる力のうち、どれだけ使っているかを表すよ。100% になるとこわれる。</p>
         </section>
         <section class="member-info" id="member-info" hidden></section>
         <section class="result" id="result" hidden></section>
