@@ -60,6 +60,29 @@ ul {
   padding-left: 1.3em;
 }
 
+/* リンクも教材と同じ緑にそろえる（ブラウザの青のままだと色が 1 つふえる） */
+a {
+  color: var(--accent);
+}
+
+/* 配布用 PDF は、名前で探せるようにリンクを頭に置いて 1 行ずつ並べる */
+.docs-title {
+  margin-top: 20px;
+  font-size: 16px;
+}
+
+.docs li + li {
+  margin-top: 4px;
+}
+
+.docs li {
+  color: var(--muted);
+}
+
+.docs a {
+  font-weight: 700;
+}
+
 .button {
   display: inline-block;
   padding: 10px 20px;
